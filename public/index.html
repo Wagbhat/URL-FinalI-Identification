@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhishGuard — Phishing URL Risk Analyzer</title>
+  <style>
+    :root {
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+
+      --low-text: #15803d;
+      --low-bg: #dcfce7;
+      --low-bar: #16a34a;
+
+      --med-text: #b45309;
+      --med-bg: #fef3c7;
+      --med-bar: #d97706;
+
+      --high-text: #c2410c;
+      --high-bg: #ffedd5;
+      --high-bar: #ea580c;
+
+      --crit-text: #b91c1c;
+      --crit-bg: #fee2e2;
+      --crit-bar: #dc2626;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Buttons & Inputs */
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.08s ease;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    input, select, textarea {
+      font-family: inherit;
+      color: var(--text-primary);
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 0.94rem;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+      padding: 10px 18px;
+      border-radius: var(--radius-sm);
+      font-size: 0.94rem;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--bg-subtle);
+    }
+
+    .btn-danger-outline {
+      background: #ffffff;
+      color: var(--crit-text);
+      border: 1px solid #fecaca;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+    }
+
+    .btn-danger-outline:hover:not(:disabled) {
+      background: #fef2f2;
+      border-color: #fca5a5;
+    }
+
+    /* Brand Mark */
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Auth Screen */
+    .auth-wrapper {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 430px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      padding: 32px 28px;
+    }
+
+    .auth-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .auth-subtitle {
+      margin-top: 8px;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg-subtle);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 20px;
+    }
+
+    .auth-tab {
+      background: transparent;
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 0.88rem;
+      padding: 8px;
+      border-radius: 6px;
+    }
+
+    .auth-tab.active {
+      background: #ffffff;
+      color: var(--text-primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .form-group input {
+      width: 100%;
+    }
+
+    .auth-submit {
+      width: 100%;
+      margin-top: 6px;
+      padding: 11px 16px;
+    }
+
+    .alert-error {
+      background: #fef2f2;
+      color: var(--crit-text);
+      border: 1px solid #fecaca;
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 0.86rem;
+      margin-bottom: 14px;
+    }
+
+    .demo-box {
+      margin-top: 18px;
+      padding: 12px 14px;
+      background: var(--accent-soft);
+      border: 1px solid #bfdbfe;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.82rem;
+      color: #1e3a8a;
+    }
+
+    .demo-box button {
+      background: #ffffff;
+      color: var(--accent);
+      border: 1px solid #93c5fd;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
+
+    .demo-box button:hover {
+      background: #dbeafe;
+    }
+
+    /* Top Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .navbar-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .user-area {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .user-pill {
+      text-align: right;
+      line-height: 1.25;
+    }
+
+    .user-name {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .user-email {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 22px;
+    }
+
+    /* Stats Strip */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stat-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-top: 4px;
+      color: var(--text-primary);
+    }
+
+    .stat-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Analyzer Section */
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .section-desc {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    .analyzer-form {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .analyzer-form input {
+      flex: 1;
+      padding: 12px 14px;
+      font-size: 0.96rem;
+    }
+
+    .analyzer-form button {
+      padding: 12px 24px;
+      white-space: nowrap;
+    }
+
+    .sample-chips {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .chip {
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 500;
+    }
+
+    .chip:hover {
+      background: #e2e8f0;
+      color: var(--text-primary);
+    }
+
+    /* Risk Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .badge-low { background: var(--low-bg); color: var(--low-text); }
+    .badge-medium { background: var(--med-bg); color: var(--med-text); }
+    .badge-high { background: var(--high-bg); color: var(--high-text); }
+    .badge-critical { background: var(--crit-bg); color: var(--crit-text); }
+
+    /* Result Details Panel */
+    .result-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .score-overview {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .gauge-box {
+      position: relative;
+      width: 84px;
+      height: 84px;
+      flex-shrink: 0;
+    }
+
+    .gauge-box svg {
+      transform: rotate(-90deg);
+      width: 84px;
+      height: 84px;
+    }
+
+    .gauge-value {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+    }
+
+    .gauge-number {
+      font-size: 1.35rem;
+      font-weight: 800;
+    }
+
+    .gauge-label {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .result-meta {
+      min-width: 0;
+    }
+
+    .result-url {
+      font-size: 0.96rem;
+      font-weight: 600;
+      word-break: break-all;
+      margin: 6px 0 4px;
+    }
+
+    .result-submeta {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 20px;
+      margin-top: 18px;
+    }
+
+    .subpanel-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .findings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .finding-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      background: #fcfdff;
+    }
+
+    .finding-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .finding-title {
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+
+    .finding-points {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .finding-detail {
+      font-size: 0.83rem;
+      color: var(--text-secondary);
+    }
+
+    .rec-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rec-list li {
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 0.85rem;
+      color: var(--text-primary);
+      border-left: 3px solid var(--accent);
+    }
+
+    .notes-editor {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .notes-editor input {
+      flex: 1;
+      min-width: 220px;
+      font-size: 0.88rem;
+      padding: 8px 12px;
+    }
+
+    .notes-editor select {
+      font-size: 0.88rem;
+      padding: 8px 10px;
+    }
+
+    /* History Table & Filters */
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .toolbar input[type="search"] {
+      flex: 1;
+      min-width: 220px;
+      padding: 9px 12px;
+      font-size: 0.88rem;
+    }
+
+    .toolbar select {
+      padding: 9px 12px;
+      font-size: 0.88rem;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.87rem;
+    }
+
+    th {
+      text-align: left;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: #f8fafc;
+    }
+
+    .url-cell {
+      max-width: 340px;
+    }
+
+    .url-main {
+      font-weight: 600;
+      color: var(--text-primary);
+      word-break: break-all;
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .url-host {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .url-note-preview {
+      font-size: 0.76rem;
+      color: var(--accent);
+      margin-top: 2px;
+    }
+
+    .score-inline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .mini-bar {
+      width: 54px;
+      height: 6px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .mini-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .status-select-inline {
+      padding: 5px 8px;
+      font-size: 0.8rem;
+      border-radius: 6px;
+      border-color: var(--border-strong);
+      background: #ffffff;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .btn-xs {
+      padding: 5px 9px;
+      font-size: 0.78rem;
+      border-radius: 6px;
+      font-weight: 500;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toast {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 11px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.86rem;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+      animation: fadeIn 0.2s ease;
+    }
+
+    .toast.error {
+      background: var(--crit-text);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .result-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .analyzer-form {
+        flex-direction: column;
+      }
+      .user-pill {
+        display: none;
+      }
+      .stats-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===================== AUTHENTICATION VIEW ===================== -->
+  <section id="auth-view" class="auth-wrapper">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <path d="m9 12 2 2 4-4"></path>
+            </svg>
+          </span>
+          PhishGuard
+        </div>
+        <p class="auth-subtitle">Phishing URL Risk Analyzer &amp; Threat History</p>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button id="tab-login" class="auth-tab active" type="button" role="tab" aria-selected="true">Sign In</button>
+        <button id="tab-register" class="auth-tab" type="button" role="tab" aria-selected="false">Create Account</button>
+      </div>
+
+      <div id="auth-error" class="alert-error hidden" role="alert"></div>
+
+      <!-- Login Form -->
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-email">Email Address</label>
+          <input id="login-email" type="email" placeholder="you@company.com" required autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" placeholder="Enter your password" required autocomplete="current-password" />
+        </div>
+        <button id="login-btn" class="btn-primary auth-submit" type="submit">Sign In to Dashboard</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="hidden">
+        <div class="form-group">
+          <label for="reg-name">Full Name</label>
+          <input id="reg-name" type="text" placeholder="Jane Doe" required minlength="2" autocomplete="name" />
+        </div>
+        <div class="form-group">
+          <label for="reg-email">Email Address</label>
+          <input id="reg-email" type="email" placeholder="jane@company.com" required autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label for="reg-password">Password</label>
+          <input id="reg-password" type="password" placeholder="Minimum 6 characters" required minlength="6" autocomplete="new-password" />
+        </div>
+        <button id="reg-btn" class="btn-primary auth-submit" type="submit">Create Secure Account</button>
+      </form>
+
+      <div class="demo-box">
+        <div>
+          <strong>Demo Account:</strong><br />
+          demo@phishguard.io / Demo@1234
+        </div>
+        <button id="fill-demo-btn" type="button">Quick Fill</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PROTECTED DASHBOARD VIEW ===================== -->
+  <div id="dashboard-view" class="hidden">
+    <header class="navbar">
+      <div class="navbar-inner">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <path d="m9 12 2 2 4-4"></path>
+            </svg>
+          </span>
+          PhishGuard
+        </div>
+
+        <div class="user-area">
+          <div class="user-pill">
+            <div id="nav-user-name" class="user-name"></div>
+            <div id="nav-user-email" class="user-email"></div>
+          </div>
+          <button id="logout-btn" class="btn-secondary" type="button">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- KPI Summary Strip -->
+      <section class="stats-grid" aria-label="Scan summary statistics">
+        <div class="stat-card">
+          <div class="stat-label">Total Scans</div>
+          <div id="stat-total" class="stat-value">0</div>
+          <div id="stat-avg" class="stat-sub">Avg. Risk: 0/100</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Critical &amp; High</div>
+          <div id="stat-high" class="stat-value" style="color: var(--crit-text);">0</div>
+          <div class="stat-sub">Immediate threats</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Medium Risk</div>
+          <div id="stat-medium" class="stat-value" style="color: var(--med-text);">0</div>
+          <div class="stat-sub">Needs caution</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Low Risk</div>
+          <div id="stat-low" class="stat-value" style="color: var(--low-text);">0</div>
+          <div class="stat-sub">Clean heuristics</div>
+        </div>
+      </section>
+
+      <!-- URL Analyzer Card -->
+      <section class="card">
+        <h1 class="section-title">Analyze a Suspicious URL</h1>
+        <p class="section-desc">Paste any full <code>http://</code> or <code>https://</code> link to inspect phishing signals, brand spoofing, obfuscation, and risk score.</p>
+
+        <div id="analyze-error" class="alert-error hidden" style="margin-top: 12px;" role="alert"></div>
+
+        <form id="analyze-form" class="analyzer-form">
+          <input
+            id="url-input"
+            type="text"
+            placeholder="https://example.com/verify-account"
+            required
+            autocomplete="off"
+            aria-label="URL to analyze"
+          />
+          <button id="analyze-btn" class="btn-primary" type="submit">Analyze URL</button>
+        </form>
+
+        <div class="sample-chips">
+          <span>Try sample:</span>
+          <button type="button" class="chip" data-sample="https://github.com/nodejs/express">Safe URL</button>
+          <button type="button" class="chip" data-sample="http://bit.ly/3xClaimBonus">Shortened Link</button>
+          <button type="button" class="chip" data-sample="http://192.168.45.12:8080/update-billing/verify.php">IP + Port</button>
+          <button type="button" class="chip" data-sample="http://paypal.com.security-verify-account.xyz/login@confirm//auth?redirect=http://evil.tk">Brand Spoof</button>
+        </div>
+      </section>
+
+      <!-- Active Analysis Result Panel -->
+      <section id="result-panel" class="card hidden" aria-live="polite">
+        <div class="result-header">
+          <div class="score-overview">
+            <div class="gauge-box">
+              <svg viewBox="0 0 84 84">
+                <circle cx="42" cy="42" r="34" fill="none" stroke="#e2e8f0" stroke-width="8"></circle>
+                <circle id="gauge-arc" cx="42" cy="42" r="34" fill="none" stroke="#2563eb" stroke-width="8" stroke-linecap="round" stroke-dasharray="213.63" stroke-dashoffset="213.63"></circle>
+              </svg>
+              <div class="gauge-value">
+                <span id="result-score" class="gauge-number">0</span>
+                <span class="gauge-label">/ 100</span>
+              </div>
+            </div>
+            <div class="result-meta">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span id="result-level-badge" class="badge badge-low">Low Risk</span>
+                <span id="result-protocol" class="badge" style="background:#f1f5f9; color:#475569;">HTTPS</span>
+              </div>
+              <div id="result-url" class="result-url"></div>
+              <div class="result-submeta">
+                <span>Host: <strong id="result-host"></strong></span>
+                <span>Scanned: <strong id="result-date"></strong></span>
+              </div>
+            </div>
+          </div>
+
+          <button id="close-result-btn" class="btn-secondary" type="button">Hide Details</button>
+        </div>
+
+        <div class="result-grid">
+          <div>
+            <div class="subpanel-title">Detected Risk Signals (<span id="findings-count">0</span>)</div>
+            <div id="findings-list" class="findings-list"></div>
+          </div>
+          <div>
+            <div class="subpanel-title">Security Recommendations</div>
+            <ul id="recommendations-list" class="rec-list"></ul>
+          </div>
+        </div>
+
+        <form id="detail-update-form" class="notes-editor">
+          <select id="detail-status" aria-label="Review status">
+            <option value="Active">Status: Active</option>
+            <option value="Reviewed">Status: Reviewed</option>
+            <option value="Flagged">Status: Flagged</option>
+            <option value="Whitelisted">Status: Whitelisted</option>
+          </select>
+          <input id="detail-notes" type="text" maxlength="500" placeholder="Add analyst note (e.g., ticket ID or verification context)..." />
+          <button id="detail-save-btn" class="btn-primary" type="submit">Save Update</button>
+        </form>
+      </section>
+
+      <!-- Analysis History Card -->
+      <section class="card">
+        <div class="history-header">
+          <div>
+            <h2 class="section-title">Analysis History</h2>
+            <p class="section-desc">Persistent scan records isolated to your account.</p>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button id="refresh-btn" class="btn-secondary" type="button">Refresh</button>
+            <button id="clear-history-btn" class="btn-danger-outline" type="button">Clear All</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input id="search-input" type="search" placeholder="Search by URL, domain, or analyst note..." aria-label="Search scan history" />
+          <select id="filter-risk" aria-label="Filter by risk level">
+            <option value="All">All Risk Levels</option>
+            <option value="Critical">Critical</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+          <select id="filter-status" aria-label="Filter by status">
+            <option value="All">All Statuses</option>
+            <option value="Active">Active</option>
+            <option value="Reviewed">Reviewed</option>
+            <option value="Flagged">Flagged</option>
+            <option value="Whitelisted">Whitelisted</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Analyzed URL</th>
+                <th>Risk Score</th>
+                <th>Risk Level</th>
+                <th>Status</th>
+                <th>Scanned</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody">
+              <tr>
+                <td colspan="6" class="empty-state">Loading scan history...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const TOKEN_KEY = 'phishguard_auth_token';
+
+      const state = {
+        token: localStorage.getItem(TOKEN_KEY) || null,
+        user: null,
+        analyses: [],
+        activeAnalysis: null,
+        searchTimer: null
+      };
+
+      // DOM Elements
+      const el = {
+        authView: document.getElementById('auth-view'),
+        dashboardView: document.getElementById('dashboard-view'),
+        tabLogin: document.getElementById('tab-login'),
+        tabRegister: document.getElementById('tab-register'),
+        authError: document.getElementById('auth-error'),
+        loginForm: document.getElementById('login-form'),
+        loginEmail: document.getElementById('login-email'),
+        loginPassword: document.getElementById('login-password'),
+        loginBtn: document.getElementById('login-btn'),
+        registerForm: document.getElementById('register-form'),
+        regName: document.getElementById('reg-name'),
+        regEmail: document.getElementById('reg-email'),
+        regPassword: document.getElementById('reg-password'),
+        regBtn: document.getElementById('reg-btn'),
+        fillDemoBtn: document.getElementById('fill-demo-btn'),
+
+        navUserName: document.getElementById('nav-user-name'),
+        navUserEmail: document.getElementById('nav-user-email'),
+        logoutBtn: document.getElementById('logout-btn'),
+
+        statTotal: document.getElementById('stat-total'),
+        statAvg: document.getElementById('stat-avg'),
+        statHigh: document.getElementById('stat-high'),
+        statMedium: document.getElementById('stat-medium'),
+        statLow: document.getElementById('stat-low'),
+
+        analyzeForm: document.getElementById('analyze-form'),
+        urlInput: document.getElementById('url-input'),
+        analyzeBtn: document.getElementById('analyze-btn'),
+        analyzeError: document.getElementById('analyze-error'),
+
+        resultPanel: document.getElementById('result-panel'),
+        gaugeArc: document.getElementById('gauge-arc'),
+        resultScore: document.getElementById('result-score'),
+        resultLevelBadge: document.getElementById('result-level-badge'),
+        resultProtocol: document.getElementById('result-protocol'),
+        resultUrl: document.getElementById('result-url'),
+        resultHost: document.getElementById('result-host'),
+        resultDate: document.getElementById('result-date'),
+        findingsCount: document.getElementById('findings-count'),
+        findingsList: document.getElementById('findings-list'),
+        recommendationsList: document.getElementById('recommendations-list'),
+        closeResultBtn: document.getElementById('close-result-btn'),
+        detailUpdateForm: document.getElementById('detail-update-form'),
+        detailStatus: document.getElementById('detail-status'),
+        detailNotes: document.getElementById('detail-notes'),
+        detailSaveBtn: document.getElementById('detail-save-btn'),
+
+        searchInput: document.getElementById('search-input'),
+        filterRisk: document.getElementById('filter-risk'),
+        filterStatus: document.getElementById('filter-status'),
+        refreshBtn: document.getElementById('refresh-btn'),
+        clearHistoryBtn: document.getElementById('clear-history-btn'),
+        historyTbody: document.getElementById('history-tbody'),
+        toastContainer: document.getElementById('toast-container')
+      };
+
+      // Helpers
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(message, isError = false) {
+        const div = document.createElement('div');
+        div.className = isError ? 'toast error' : 'toast';
+        div.textContent = message;
+        el.toastContainer.appendChild(div);
+        setTimeout(() => {
+          div.remove();
+        }, 3200);
+      }
+
+      function formatDate(isoString) {
+        try {
+          return new Date(isoString).toLocaleString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+        } catch {
+          return isoString;
+        }
+      }
+
+      function getRiskMeta(level) {
+        switch (level) {
+          case 'Critical':
+            return { badgeClass: 'badge-critical', color: '#dc2626' };
+          case 'High':
+            return { badgeClass: 'badge-high', color: '#ea580c' };
+          case 'Medium':
+            return { badgeClass: 'badge-medium', color: '#d97706' };
+          default:
+            return { badgeClass: 'badge-low', color: '#16a34a' };
+        }
+      }
+
+      async function apiRequest(endpoint, options = {}) {
+        const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+        if (state.token) {
+          headers.Authorization = `Bearer ${state.token}`;
+        }
+
+        const response = await fetch(endpoint, {
+          ...options,
+          headers
+        });
+
+        let data = {};
+        try {
+          data = await response.json();
+        } catch {
+          data = {};
+        }
+
+        if (response.status === 401 && state.token && !endpoint.startsWith('/api/auth/login')) {
+          clearAuthState();
+          showAuthView();
+          throw new Error(data.error || 'Your session expired. Please sign in again.');
+        }
+
+        if (!response.ok) {
+          throw new Error(data.error || `Request failed (${response.status})`);
+        }
+
+        return data;
+      }
+
+      // Auth State Management
+      function setAuthState(token, user) {
+        state.token = token;
+        state.user = user;
+        localStorage.setItem(TOKEN_KEY, token);
+      }
+
+      function clearAuthState() {
+        state.token = null;
+        state.user = null;
+        state.analyses = [];
+        state.activeAnalysis = null;
+        localStorage.removeItem(TOKEN_KEY);
+      }
+
+      function showAuthView() {
+        el.dashboardView.classList.add('hidden');
+        el.authView.classList.remove('hidden');
+        el.resultPanel.classList.add('hidden');
+      }
+
+      function showDashboardView() {
+        el.authView.classList.add('hidden');
+        el.dashboardView.classList.remove('hidden');
+        el.navUserName.textContent = state.user.name;
+        el.navUserEmail.textContent = state.user.email;
+      }
+
+      function switchAuthTab(mode) {
+        el.authError.classList.add('hidden');
+        if (mode === 'login') {
+          el.tabLogin.classList.add('active');
+          el.tabLogin.setAttribute('aria-selected', 'true');
+          el.tabRegister.classList.remove('active');
+          el.tabRegister.setAttribute('aria-selected', 'false');
+          el.loginForm.classList.remove('hidden');
+          el.registerForm.classList.add('hidden');
+        } else {
+          el.tabRegister.classList.add('active');
+          el.tabRegister.setAttribute('aria-selected', 'true');
+          el.tabLogin.classList.remove('active');
+          el.tabLogin.setAttribute('aria-selected', 'false');
+          el.registerForm.classList.remove('hidden');
+          el.loginForm.classList.add('hidden');
+        }
+      }
+
+      // Render Functions
+      function renderStats(stats) {
+        el.statTotal.textContent = stats.total ?? 0;
+        el.statAvg.textContent = `Avg. Risk: ${stats.averageScore ?? 0}/100`;
+        el.statHigh.textContent = (stats.critical ?? 0) + (stats.high ?? 0);
+        el.statMedium.textContent = stats.medium ?? 0;
+        el.statLow.textContent = stats.low ?? 0;
+      }
+
+      function renderActiveResult(analysis) {
+        if (!analysis) {
+          el.resultPanel.classList.add('hidden');
+          return;
+        }
+        state.activeAnalysis = analysis;
+        el.resultPanel.classList.remove('hidden');
+
+        const riskMeta = getRiskMeta(analysis.riskLevel);
+        const circumference = 2 * Math.PI * 34; // ~213.63
+        const offset = circumference - (analysis.riskScore / 100) * circumference;
+
+        el.gaugeArc.style.stroke = riskMeta.color;
+        el.gaugeArc.style.strokeDashoffset = String(offset);
+        el.resultScore.textContent = analysis.riskScore;
+        el.resultScore.style.color = riskMeta.color;
+
+        el.resultLevelBadge.className = `badge ${riskMeta.badgeClass}`;
+        el.resultLevelBadge.textContent = `${analysis.riskLevel} Risk`;
+        el.resultProtocol.textContent = (analysis.protocol || 'http').toUpperCase();
+        el.resultUrl.textContent = analysis.url;
+        el.resultHost.textContent = analysis.hostname;
+        el.resultDate.textContent = formatDate(analysis.analyzedAt);
+
+        const findings = Array.isArray(analysis.findings) ? analysis.findings : [];
+        el.findingsCount.textContent = findings.length;
+
+        if (findings.length === 0) {
+          el.findingsList.innerHTML =
+            '<div class="finding-item"><div class="finding-title" style="color:var(--low-text);">No suspicious URL indicators detected</div><div class="finding-detail">This URL passed all phishing pattern checks cleanly.</div></div>';
+        } else {
+          el.findingsList.innerHTML = findings
+            .map((f) => {
+              const sevMeta = getRiskMeta(f.severity);
+              return `
+                <div class="finding-item">
+                  <div class="finding-top">
+                    <span class="finding-title">${escapeHtml(f.title)}</span>
+                    <span class="badge ${sevMeta.badgeClass}">+${escapeHtml(f.points)} pts</span>
+                  </div>
+                  <div class="finding-detail">${escapeHtml(f.detail)}</div>
+                </div>
+              `;
+            })
+            .join('');
+        }
+
+        const recs = Array.isArray(analysis.recommendations) ? analysis.recommendations : [];
+        el.recommendationsList.innerHTML = recs
+          .map((r) => `<li>${escapeHtml(r)}</li>`)
+          .join('');
+
+        el.detailStatus.value = analysis.status || 'Active';
+        el.detailNotes.value = analysis.notes || '';
+      }
+
+      function renderHistoryTable(analyses) {
+        if (!analyses || analyses.length === 0) {
+          el.historyTbody.innerHTML =
+            '<tr><td colspan="6" class="empty-state">No URL scans match the current view. Analyze a URL above to begin.</td></tr>';
+          return;
+        }
+
+        const statuses = ['Active', 'Reviewed', 'Flagged', 'Whitelisted'];
+
+        el.historyTbody.innerHTML = analyses
+          .map((item) => {
+            const meta = getRiskMeta(item.riskLevel);
+            const safeId = escapeHtml(item.id);
+            const statusOptions = statuses
+              .map(
+                (st) =>
+                  `<option value="${st}" ${item.status === st ? 'selected' : ''}>${st}</option>`
+              )
+              .join('');
+
+            return `
+              <tr data-id="${safeId}">
+                <td class="url-cell">
+                  <div class="url-main" title="${escapeHtml(item.url)}">${escapeHtml(item.url)}</div>
+                  <div class="url-host">${escapeHtml(item.hostname)} &middot; ${escapeHtml((item.protocol || '').toUpperCase())}</div>
+                  ${item.notes ? `<div class="url-note-preview">Note: ${escapeHtml(item.notes)}</div>` : ''}
+                </td>
+                <td>
+                  <div class="score-inline">
+                    <strong>${escapeHtml(item.riskScore)}</strong>
+                    <div class="mini-bar">
+                      <div class="mini-bar-fill" style="width:${item.riskScore}%; background:${meta.color};"></div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span class="badge ${meta.badgeClass}">${escapeHtml(item.riskLevel)}</span>
+                </td>
+                <td>
+                  <select class="status-select-inline" data-action="status" data-id="${safeId}" aria-label="Change status">
+                    ${statusOptions}
+                  </select>
+                </td>
+                <td style="white-space:nowrap; color:var(--text-secondary);">${escapeHtml(formatDate(item.analyzedAt))}</td>
+                <td>
+                  <div class="row-actions">
+                    <button type="button" class="btn-secondary btn-xs" data-action="inspect" data-id="${safeId}">Inspect</button>
+                    <button type="button" class="btn-secondary btn-xs" data-action="rescan" data-id="${safeId}">Re-scan</button>
+                    <button type="button" class="btn-danger-outline btn-xs" data-action="delete" data-id="${safeId}">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      // Data Fetching
+      async function loadAnalyses() {
+        const params = new URLSearchParams();
+        const search = el.searchInput.value.trim();
+        const riskLevel = el.filterRisk.value;
+        const status = el.filterStatus.value;
+
+        if (search) params.set('search', search);
+        if (riskLevel && riskLevel !== 'All') params.set('riskLevel', riskLevel);
+        if (status && status !== 'All') params.set('status', status);
+
+        try {
+          const data = await apiRequest(`/api/analyses?${params.toString()}`);
+          state.analyses = data.analyses || [];
+          renderStats(data.stats || {});
+          renderHistoryTable(state.analyses);
+
+          // Keep active detail panel synchronized if visible
+          if (state.activeAnalysis) {
+            const refreshed = state.analyses.find((a) => a.id === state.activeAnalysis.id);
+            if (refreshed) {
+              renderActiveResult(refreshed);
+            }
+          }
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      }
+
+      // Event Listeners: Auth
+      el.tabLogin.addEventListener('click', () => switchAuthTab('login'));
+      el.tabRegister.addEventListener('click', () => switchAuthTab('register'));
+
+      el.fillDemoBtn.addEventListener('click', () => {
+        switchAuthTab('login');
+        el.loginEmail.value = 'demo@phishguard.io';
+        el.loginPassword.value = 'Demo@1234';
+        el.loginEmail.focus();
+      });
+
+      el.loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        el.authError.classList.add('hidden');
+        el.loginBtn.disabled = true;
+        el.loginBtn.textContent = 'Signing in...';
+
+        try {
+          const data = await apiRequest('/api/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({
+              email: el.loginEmail.value.trim(),
+              password: el.loginPassword.value
+            })
+          });
+          setAuthState(data.token, data.user);
+          el.loginForm.reset();
+          showDashboardView();
+          await loadAnalyses();
+          showToast(`Welcome back, ${data.user.name}`);
+        } catch (err) {
+          el.authError.textContent = err.message;
+          el.authError.classList.remove('hidden');
+        } finally {
+          el.loginBtn.disabled = false;
+          el.loginBtn.textContent = 'Sign In to Dashboard';
+        }
+      });
+
+      el.registerForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        el.authError.classList.add('hidden');
+        el.regBtn.disabled = true;
+        el.regBtn.textContent = 'Creating account...';
+
+        try {
+          const data = await apiRequest('/api/auth/register', {
+            method: 'POST',
+            body: JSON.stringify({
+              name: el.regName.value.trim(),
+              email: el.regEmail.value.trim(),
+              password: el.regPassword.value
+            })
+          });
+          setAuthState(data.token, data.user);
+          el.registerForm.reset();
+          showDashboardView();
+          await loadAnalyses();
+          showToast('Account created successfully.');
+        } catch (err) {
+          el.authError.textContent = err.message;
+          el.authError.classList.remove('hidden');
+        } finally {
+          el.regBtn.disabled = false;
+          el.regBtn.textContent = 'Create Secure Account';
+        }
+      });
+
+      el.logoutBtn.addEventListener('click', async () => {
+        el.logoutBtn.disabled = true;
+        try {
+          await apiRequest('/api/auth/logout', { method: 'POST' });
+        } catch {
+          // Proceed with client cleanup regardless
+        } finally {
+          clearAuthState();
+          el.logoutBtn.disabled = false;
+          showAuthView();
+          showToast('Signed out securely.');
+        }
+      });
+
+      // Event Listeners: URL Analysis
+      document.querySelectorAll('.chip[data-sample]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          el.urlInput.value = chip.getAttribute('data-sample');
+          el.analyzeError.classList.add('hidden');
+          el.urlInput.focus();
+        });
+      });
+
+      el.analyzeForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        el.analyzeError.classList.add('hidden');
+        const url = el.urlInput.value.trim();
+
+        el.analyzeBtn.disabled = true;
+        el.analyzeBtn.textContent = 'Analyzing...';
+
+        try {
+          const data = await apiRequest('/api/analyses', {
+            method: 'POST',
+            body: JSON.stringify({ url })
+          });
+          el.urlInput.value = '';
+          renderActiveResult(data.analysis);
+          await loadAnalyses();
+          showToast(`Scan complete — ${data.analysis.riskLevel} Risk (${data.analysis.riskScore}/100)`);
+        } catch (err) {
+          el.analyzeError.textContent = err.message;
+          el.analyzeError.classList.remove('hidden');
+        } finally {
+          el.analyzeBtn.disabled = false;
+          el.analyzeBtn.textContent = 'Analyze URL';
+        }
+      });
+
+      el.closeResultBtn.addEventListener('click', () => {
+        state.activeAnalysis = null;
+        el.resultPanel.classList.add('hidden');
+      });
+
+      el.detailUpdateForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!state.activeAnalysis) return;
+
+        el.detailSaveBtn.disabled = true;
+        try {
+          const data = await apiRequest(`/api/analyses/${encodeURIComponent(state.activeAnalysis.id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              status: el.detailStatus.value,
+              notes: el.detailNotes.value.trim()
+            })
+          });
+          renderActiveResult(data.analysis);
+          await loadAnalyses();
+          showToast('Scan status and note updated.');
+        } catch (err) {
+          showToast(err.message, true);
+        } finally {
+          el.detailSaveBtn.disabled = false;
+        }
+      });
+
+      // Event Listeners: History Filters & Row Actions
+      el.searchInput.addEventListener('input', () => {
+        clearTimeout(state.searchTimer);
+        state.searchTimer = setTimeout(loadAnalyses, 220);
+      });
+
+      el.filterRisk.addEventListener('change', loadAnalyses);
+      el.filterStatus.addEventListener('change', loadAnalyses);
+      el.refreshBtn.addEventListener('click', loadAnalyses);
+
+      el.clearHistoryBtn.addEventListener('click', async () => {
+        if (!confirm('Clear all scan records in your history? This cannot be undone.')) return;
+        try {
+          await apiRequest('/api/analyses', { method: 'DELETE' });
+          state.activeAnalysis = null;
+          el.resultPanel.classList.add('hidden');
+          await loadAnalyses();
+          showToast('Scan history cleared.');
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      // Event Delegation for History Table Actions
+      el.historyTbody.addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        if (!id) return;
+
+        if (action === 'inspect') {
+          const record = state.analyses.find((a) => a.id === id);
+          if (record) {
+            renderActiveResult(record);
+            el.resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+          return;
+        }
+
+        if (action === 'rescan') {
+          btn.disabled = true;
+          try {
+            const data = await apiRequest(`/api/analyses/${encodeURIComponent(id)}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ rescan: true })
+            });
+            renderActiveResult(data.analysis);
+            await loadAnalyses();
+            showToast('URL re-scanned successfully.');
+          } catch (err) {
+            showToast(err.message, true);
+          } finally {
+            btn.disabled = false;
+          }
+          return;
+        }
+
+        if (action === 'delete') {
+          if (!confirm('Delete this scan record?')) return;
+          btn.disabled = true;
+          try {
+            await apiRequest(`/api/analyses/${encodeURIComponent(id)}`, { method: 'DELETE' });
+            if (state.activeAnalysis && state.activeAnalysis.id === id) {
+              state.activeAnalysis = null;
+              el.resultPanel.classList.add('hidden');
+            }
+            await loadAnalyses();
+            showToast('Scan record deleted.');
+          } catch (err) {
+            showToast(err.message, true);
+            btn.disabled = false;
+          }
+        }
+      });
+
+      el.historyTbody.addEventListener('change', async (e) => {
+        const select = e.target.closest('select[data-action="status"]');
+        if (!select) return;
+
+        const id = select.getAttribute('data-id');
+        const newStatus = select.value;
+
+        try {
+          const data = await apiRequest(`/api/analyses/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ status: newStatus })
+          });
+          if (state.activeAnalysis && state.activeAnalysis.id === id) {
+            renderActiveResult(data.analysis);
+          }
+          await loadAnalyses();
+          showToast(`Status updated to ${newStatus}.`);
+        } catch (err) {
+          showToast(err.message, true);
+          await loadAnalyses();
+        }
+      });
+
+      // Bootstrap Session on Page Load
+      async function init() {
+        if (!state.token) {
+          showAuthView();
+          return;
+        }
+        try {
+          const data = await apiRequest('/api/auth/me');
+          state.user = data.user;
+          showDashboardView();
+          await loadAnalyses();
+        } catch {
+          clearAuthState();
+          showAuthView();
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
